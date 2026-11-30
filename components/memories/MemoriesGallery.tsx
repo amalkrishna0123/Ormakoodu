@@ -368,8 +368,15 @@ export default function MemoriesGallery({ onCountChange }: MemoriesGalleryProps)
             <button
               type="button"
               onClick={() => setShowMoreFilters((v) => !v)}
+              aria-expanded={showMoreFilters}
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
-                showMoreFilters || yearFilter !== 'all' || monthFilter !== 'all' || exactDateFilter || locationFilter !== 'all'
+                showMoreFilters ||
+                mediaFilter !== 'all' ||
+                categoryFilter !== 'all' ||
+                yearFilter !== 'all' ||
+                monthFilter !== 'all' ||
+                exactDateFilter !== '' ||
+                locationFilter !== 'all'
                   ? 'border-[#e91e8c] bg-[#fff0f7] text-[#c0185a]'
                   : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
               }`}
@@ -416,126 +423,141 @@ export default function MemoriesGallery({ onCountChange }: MemoriesGalleryProps)
           </div>
         </div>
 
-        {/* Media Type + Category Pills */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(
-            [
-              ['all', 'All'],
-              ['image', 'Photos'],
-              ['video', 'Videos'],
-            ] as const
-          ).map(([val, label]) => (
-            <button
-              key={val}
-              type="button"
-              onClick={() => setMediaFilter(val)}
-              className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                mediaFilter === val
-                  ? 'bg-zinc-950 text-white'
-                  : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-100'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-
-          <span className="mx-1 h-4 w-px bg-zinc-200" aria-hidden="true" />
-
-          <button
-            type="button"
-            onClick={() => setCategoryFilter('all')}
-            className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-              categoryFilter === 'all'
-                ? 'bg-[#e91e8c] text-white'
-                : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-100'
-            }`}
-          >
-            All Categories
-          </button>
-          {MEMORY_CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategoryFilter(cat)}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                categoryFilter === cat
-                  ? 'bg-[#e91e8c] text-white'
-                  : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-100'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-
-        {/* Expandable Date / Year / Month / Location Filters */}
+        {/* Expandable Filter Options (hidden by default until Filters button is clicked) */}
         {showMoreFilters && (
-          <div className="grid grid-cols-1 gap-2.5 border-t border-zinc-200/70 pt-3 sm:grid-cols-4">
-            <div>
-              <label className="block text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
-                Year
-              </label>
-              <select
-                value={yearFilter}
-                onChange={(e) => setYearFilter(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 focus:border-[#e91e8c] focus:outline-none"
+          <div className="space-y-3 border-t border-zinc-200/70 pt-3">
+            {/* Media Type + Category Pills */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  ['all', 'All'],
+                  ['image', 'Photos'],
+                  ['video', 'Videos'],
+                ] as const
+              ).map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => setMediaFilter(val)}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                    mediaFilter === val
+                      ? 'bg-zinc-950 text-white'
+                      : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-100'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+
+              <span className="mx-1 h-4 w-px bg-zinc-200" aria-hidden="true" />
+
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('all')}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                  categoryFilter === 'all'
+                    ? 'bg-[#e91e8c] text-white'
+                    : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-100'
+                }`}
               >
-                <option value="all">All Years</option>
-                {availableYears.map((yr) => (
-                  <option key={yr} value={yr}>
-                    {yr}
-                  </option>
-                ))}
-              </select>
+                All Categories
+              </button>
+              {MEMORY_CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategoryFilter(cat)}
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                    categoryFilter === cat
+                      ? 'bg-[#e91e8c] text-white'
+                      : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-100'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
             </div>
 
-            <div>
-              <label className="block text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
-                Month
-              </label>
-              <select
-                value={monthFilter}
-                onChange={(e) => setMonthFilter(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 focus:border-[#e91e8c] focus:outline-none"
-              >
-                <option value="all">All Months</option>
-                {MONTH_LABELS.map((m) => (
-                  <option key={m.value} value={m.value}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
+            {/* Date / Year / Month / Location Filters */}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
+              <div>
+                <label className="block text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                  Year
+                </label>
+                <select
+                  value={yearFilter}
+                  onChange={(e) => setYearFilter(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 focus:border-[#e91e8c] focus:outline-none"
+                >
+                  <option value="all">All Years</option>
+                  {availableYears.map((yr) => (
+                    <option key={yr} value={yr}>
+                      {yr}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                  Month
+                </label>
+                <select
+                  value={monthFilter}
+                  onChange={(e) => setMonthFilter(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 focus:border-[#e91e8c] focus:outline-none"
+                >
+                  <option value="all">All Months</option>
+                  {MONTH_LABELS.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                  Specific Date
+                </label>
+                <input
+                  type="date"
+                  value={exactDateFilter}
+                  onChange={(e) => setExactDateFilter(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 focus:border-[#e91e8c] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                  Location
+                </label>
+                <select
+                  value={locationFilter}
+                  onChange={(e) => setLocationFilter(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 focus:border-[#e91e8c] focus:outline-none"
+                >
+                  <option value="all">All Locations</option>
+                  {availableLocations.map((loc) => (
+                    <option key={loc} value={loc}>
+                      {loc}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
-            <div>
-              <label className="block text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
-                Specific Date
-              </label>
-              <input
-                type="date"
-                value={exactDateFilter}
-                onChange={(e) => setExactDateFilter(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 focus:border-[#e91e8c] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
-                Location
-              </label>
-              <select
-                value={locationFilter}
-                onChange={(e) => setLocationFilter(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 focus:border-[#e91e8c] focus:outline-none"
-              >
-                <option value="all">All Locations</option>
-                {availableLocations.map((loc) => (
-                  <option key={loc} value={loc}>
-                    {loc}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {hasActiveFilters && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="text-xs font-medium text-[#c0185a] hover:underline"
+                >
+                  Clear all filters
+                </button>
+              </div>
+            )}
           </div>
         )}
 
