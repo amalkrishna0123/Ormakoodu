@@ -8,6 +8,20 @@
  * Firestore `holidays` collection records can extend or override these by year.
  */
 
+export type OccasionDateStatus =
+  | 'verified'
+  | 'confirmed'
+  | 'source_provided_unverified'
+  | 'estimated';
+
+export interface BankHolidayMatchInfo {
+  isBankHoliday: boolean;
+  matchedDates: string[];
+  holidayNames: string[];
+  closureReasons: string[];
+  basis?: string;
+}
+
 export interface KeralaOccasion {
   id: string;
   date: string; // YYYY-MM-DD
@@ -15,9 +29,18 @@ export interface KeralaOccasion {
   title: string;
   malayalamTitle: string;
   description?: string;
+  district?: string;
+  venue?: string;
+  category?: string;
+  tags?: string[];
+  dateStatus?: OccasionDateStatus;
+  dateLabel?: string;
+  isMajor?: boolean;
+  isMoonSightingDependent?: boolean;
+  bankHolidayMatch?: BankHolidayMatchInfo;
   isGovernmentHoliday: boolean;
   isTraditionalFestival: boolean;
-  /** True when external festival has location.place === 'Kerala' (highlighted in red unless overridden by an admin event) */
+  /** True only when the festival falls on an officially bank-closed date */
   isKeralaStateFestival?: boolean;
   source: 'official-kerala-gad' | 'traditional-panchangam' | 'firestore' | 'kerala-festivals-json';
 }
@@ -523,17 +546,27 @@ export const BASELINE_KERALA_OCCASIONS: KeralaOccasion[] = [
   },
 ];
 
-function isDuplicateOccasionTitle(existing: Iterable<KeralaOccasion>, candidateTitle: string): boolean {
-  const norm = candidateTitle.trim().toLowerCase();
-  if (!norm) return false;
+function normalizeOccasionKey(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[.,'’"()-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isDuplicateOccasionTitle(existing: Iterable<KeralaOccasion>, candidate: KeralaOccasion): boolean {
+  const normTitle = normalizeOccasionKey(candidate.title);
+  if (!normTitle) return false;
+  const normVenue = normalizeOccasionKey(candidate.venue || '');
+
   for (const occ of existing) {
-    const existingNorm = occ.title.trim().toLowerCase();
-    if (
-      existingNorm === norm ||
-      existingNorm.includes(norm) ||
-      norm.includes(existingNorm)
-    ) {
-      return true;
+    const existingTitle = normalizeOccasionKey(occ.title);
+    if (existingTitle === normTitle) {
+      const existingVenue = normalizeOccasionKey(occ.venue || '');
+      if (!normVenue || !existingVenue || normVenue === existingVenue) {
+        return true;
+      }
     }
   }
   return false;
@@ -556,7 +589,7 @@ export function getOccasionsForDate(
   }
   for (const occ of externalFestivals) {
     if (occ.date !== isoDate) continue;
-    if (!byId.has(occ.id) && isDuplicateOccasionTitle(byId.values(), occ.title)) {
+    if (!byId.has(occ.id) && isDuplicateOccasionTitle(byId.values(), occ)) {
       continue;
     }
     byId.set(occ.id, occ);
@@ -592,7 +625,7 @@ export function getOccasionsMapForMonth(
       byDate[occ.date] = new Map<string, KeralaOccasion>();
     }
     const map = byDate[occ.date];
-    if (!map.has(occ.id) && isDuplicateOccasionTitle(map.values(), occ.title)) {
+    if (!map.has(occ.id) && isDuplicateOccasionTitle(map.values(), occ)) {
       continue;
     }
     map.set(occ.id, occ);

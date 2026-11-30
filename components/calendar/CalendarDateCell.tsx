@@ -21,6 +21,8 @@ export default function CalendarDateCell({
       ? 'ok-date-event'
       : day.isCurrentMonth && day.dateStatus === 'holiday'
       ? 'ok-date-holiday'
+      : day.isCurrentMonth && day.dateStatus === 'festival'
+      ? 'ok-date-festival'
       : day.isSunday
       ? 'ok-date-sunday'
       : '';
@@ -53,8 +55,14 @@ export default function CalendarDateCell({
       {day.isCurrentMonth && showNakshatram && day.nakshatram && (
         <span className="ok-nakshatram-label">{day.nakshatram}</span>
       )}
-      {day.isCurrentMonth && day.dateStatus === 'event' && (
-        <span className="ok-date-event-dot" aria-hidden="true" />
+      {day.isCurrentMonth && (day.dateStatus === 'event' || day.hasFestival) && (
+        <span className="ok-cell-dots" aria-hidden="true">
+          {day.dateStatus === 'event' && <span className="ok-date-event-dot" />}
+          {day.hasBankHolidayFestival && <span className="ok-date-bank-festival-dot" />}
+          {day.hasFestival && !day.hasBankHolidayFestival && (
+            <span className="ok-date-festival-dot" />
+          )}
+        </span>
       )}
     </button>
   );

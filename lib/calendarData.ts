@@ -12,12 +12,16 @@ import {
   getOccasionsMapForMonth,
   type KeralaOccasion,
 } from './keralaHolidays';
+import {
+  getBankHolidayInfoForDate,
+  getKeralaFestivalsForMonth,
+} from './keralaFestivals';
 
 export { MALAYALAM_MONTHS_ML as MALAYALAM_MONTHS };
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-export type DateHighlightStatus = 'event' | 'holiday' | 'normal';
+export type DateHighlightStatus = 'event' | 'holiday' | 'festival' | 'normal';
 
 export interface CalendarDay {
   /** ISO date string YYYY-MM-DD */
@@ -54,15 +58,27 @@ export interface CalendarDay {
   isSunday: boolean;
   /** Whether this is the second Saturday of the month */
   isSecondSaturday: boolean;
+  /** Whether this is the fourth Saturday of the month */
+  isFourthSaturday: boolean;
+  /** Whether this date is an official bank holiday (bank_holidays_2027, Sunday, 2nd/4th Saturday) */
+  isBankHoliday: boolean;
+  /** Official bank holiday names / closure reasons for this date */
+  bankHolidayNames: string[];
+  /** Whether the bank holiday on this date is moon-sighting dependent */
+  isMoonSightingBankHoliday: boolean;
   /** Whether this is an official Kerala government holiday */
   isGovernmentHoliday: boolean;
   /** Occasions (government holidays + traditional festivals) on this date */
   occasions: KeralaOccasion[];
-  /** Whether this is a special/festival day */
+  /** Whether this date has one or more festivals */
+  hasFestival: boolean;
+  /** Whether any festival on this date falls on a bank holiday */
+  hasBankHolidayFestival: boolean;
+  /** Whether this is a special/festival/bank-holiday day */
   isSpecial: boolean;
   /** Special day label */
   specialLabel?: string;
-  /** Deterministic highlight status: 'event' (pink) > 'holiday' (red) > 'normal' */
+  /** Deterministic highlight status: 'event' (pink) > 'holiday' (red, bank holidays only) > 'festival' (amber) > 'normal' */
   dateStatus: DateHighlightStatus;
 }
 
@@ -94,26 +110,19 @@ function formatISODate(year: number, month1Based: number, day: number): string {
 
 /**
  * Deterministic date-status priority system:
- * 1. Admin-created event on date -> 'event' (pink) — overrides red holidays & Kerala festivals
- * 2. Sunday, 2nd Saturday, Official Government Holiday, or Kerala-wide festival (place === 'Kerala') -> 'holiday' (red)
- * 3. Otherwise -> 'normal'
+ * 1. Admin-created event on date -> 'event' (pink)
+ * 2. Official bank holiday on date (bank_holidays_2027, Sunday, 2nd/4th Saturday) -> 'holiday' (red — exclusively for bank holidays)
+ * 3. Ordinary festival on date (not a bank holiday) -> 'festival' (non-red amber)
+ * 4. Otherwise -> 'normal'
  */
 export function resolveDateStatus(options: {
   hasAdminEvent: boolean;
-  isSunday: boolean;
-  isSecondSaturday: boolean;
-  isGovernmentHoliday: boolean;
-  isKeralaStateFestival?: boolean;
+  isBankHoliday: boolean;
+  hasFestival?: boolean;
 }): DateHighlightStatus {
   if (options.hasAdminEvent) return 'event';
-  if (
-    options.isSunday ||
-    options.isSecondSaturday ||
-    options.isGovernmentHoliday ||
-    options.isKeralaStateFestival
-  ) {
-    return 'holiday';
-  }
+  if (options.isBankHoliday) return 'holiday';
+  if (options.hasFestival) return 'festival';
   return 'normal';
 }
 
@@ -157,7 +166,7 @@ export function buildMonthData(
     y,
     m1,
     options.firestoreHolidays ?? [],
-    options.externalFestivals ?? []
+    options.externalFestivals ?? getKeralaFestivalsForMonth(y, m1)
   );
   const eventDates = options.eventDates ?? new Set<string>();
 
@@ -186,8 +195,14 @@ export function buildMonthData(
       isToday: false,
       isSunday: false,
       isSecondSaturday: false,
+      isFourthSaturday: false,
+      isBankHoliday: false,
+      bankHolidayNames: [],
+      isMoonSightingBankHoliday: false,
       isGovernmentHoliday: false,
       occasions: [],
+      hasFestival: false,
+      hasBankHolidayFestival: false,
       isSpecial: false,
       dateStatus: 'normal',
     });
@@ -201,9 +216,9 @@ export function buildMonthData(
   for (let d = 1; d <= lastDate; d++) {
     const dow = new Date(y, m, d).getDay();
     const isSunday = dow === 0;
-    const isSecondSaturday = dow === 6 && Math.ceil(d / 7) === 2;
     const isoDate = formatISODate(y, m1, d);
     const info = getMalayalamDateInfo(y, m1, d);
+    const bankInfo = getBankHolidayInfoForDate(isoDate, y, m1, d);
 
     if (d === 1) {
       firstMlMonth = info.malayalamMonthMl;
@@ -216,8 +231,10 @@ export function buildMonthData(
 
     const occasions = occasionsMap[isoDate] ?? [];
     const isGovernmentHoliday = occasions.some((o) => o.isGovernmentHoliday);
-    const isKeralaStateFestival = occasions.some((o) => o.isKeralaStateFestival);
     const hasTraditionalFestival = occasions.some((o) => o.isTraditionalFestival);
+    const hasBankHolidayFestival = occasions.some(
+      (o) => o.isTraditionalFestival && Boolean(o.bankHolidayMatch?.isBankHoliday)
+    );
     const hasAdminEvent = eventDates.has(isoDate);
 
     const isToday =
@@ -227,10 +244,8 @@ export function buildMonthData(
 
     const dateStatus = resolveDateStatus({
       hasAdminEvent,
-      isSunday,
-      isSecondSaturday,
-      isGovernmentHoliday,
-      isKeralaStateFestival,
+      isBankHoliday: bankInfo.isBankHoliday,
+      hasFestival: hasTraditionalFestival,
     });
 
     days.push({
@@ -250,11 +265,17 @@ export function buildMonthData(
       isCurrentMonth: true,
       isToday,
       isSunday,
-      isSecondSaturday,
+      isSecondSaturday: bankInfo.isSecondSaturday,
+      isFourthSaturday: bankInfo.isFourthSaturday,
+      isBankHoliday: bankInfo.isBankHoliday,
+      bankHolidayNames: bankInfo.names,
+      isMoonSightingBankHoliday: bankInfo.isMoonSightingDependent,
       isGovernmentHoliday,
       occasions,
-      isSpecial: isGovernmentHoliday || hasTraditionalFestival,
-      specialLabel: occasions[0]?.malayalamTitle,
+      hasFestival: hasTraditionalFestival,
+      hasBankHolidayFestival,
+      isSpecial: bankInfo.isBankHoliday || hasTraditionalFestival,
+      specialLabel: occasions[0]?.malayalamTitle || occasions[0]?.title,
       dateStatus,
     });
   }
@@ -283,8 +304,14 @@ export function buildMonthData(
       isToday: false,
       isSunday: false,
       isSecondSaturday: false,
+      isFourthSaturday: false,
+      isBankHoliday: false,
+      bankHolidayNames: [],
+      isMoonSightingBankHoliday: false,
       isGovernmentHoliday: false,
       occasions: [],
+      hasFestival: false,
+      hasBankHolidayFestival: false,
       isSpecial: false,
       dateStatus: 'normal',
     });

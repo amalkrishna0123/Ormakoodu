@@ -5,6 +5,7 @@ import Navbar from '@/components/home/Navbar';
 import HomeFooter from '@/components/home/HomeFooter';
 import UpcomingEvents from '@/components/home/UpcomingEvents';
 import FamilyHighlights from '@/components/home/FamilyHighlights';
+import KeralaFestivalsDirectory from '@/components/home/KeralaFestivalsDirectory';
 import PageHeaderBanner from '@/components/common/PageHeaderBanner';
 import { subscribePublicEvents } from '@/lib/firestoreService';
 import { getUpcomingEvents } from '@/lib/eventUtils';
@@ -44,6 +45,8 @@ export default function EventsPage() {
           <UpcomingEvents />
           <FamilyHighlights />
         </div>
+
+        <KeralaFestivalsDirectory />
       </main>
 
       <HomeFooter />

@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react';
 import Image from 'next/image';
 import type { CalendarDay } from '@/lib/calendarData';
+import type { OccasionDateStatus } from '@/lib/keralaHolidays';
 import type { CalendarEventDoc } from '@/lib/types';
 
 interface CalendarDatePopupProps {
@@ -31,6 +32,45 @@ function formatFullGregorian(isoDate: string): string {
   if (!y || !m || !d) return isoDate;
   const dt = new Date(y, m - 1, d);
   return `${MONTH_NAMES[m - 1]} ${d}, ${y} · ${WEEKDAY_NAMES[dt.getDay()]}`;
+}
+
+function getFestivalStatusBadge(
+  status?: OccasionDateStatus,
+  isMoonSighting?: boolean
+): {
+  label: string;
+  className: string;
+} | null {
+  if (isMoonSighting && status !== 'verified' && status !== 'confirmed') {
+    return {
+      label: 'Provisional (Moon Sighting)',
+      className: 'bg-amber-100 text-amber-800',
+    };
+  }
+  switch (status) {
+    case 'verified':
+      return {
+        label: 'Verified',
+        className: 'bg-emerald-100 text-emerald-800',
+      };
+    case 'confirmed':
+      return {
+        label: 'Confirmed',
+        className: 'bg-amber-100 text-amber-800',
+      };
+    case 'estimated':
+      return {
+        label: 'Estimated',
+        className: 'bg-amber-100 text-amber-800',
+      };
+    case 'source_provided_unverified':
+      return {
+        label: 'Unverified',
+        className: 'bg-zinc-100 text-zinc-700',
+      };
+    default:
+      return null;
+  }
 }
 
 export default function CalendarDatePopup({
@@ -122,76 +162,159 @@ export default function CalendarDatePopup({
           )}
         </div>
 
-        {/* Government Holidays & Weekly Offs */}
-        {(govHolidays.length > 0 || day.isSunday || day.isSecondSaturday) && (
+        {/* Bank Holidays (Red is reserved exclusively for bank holidays) */}
+        {day.isBankHoliday && (
           <div className="mt-3.5 space-y-2">
             <h4 className="text-[11px] font-semibold uppercase tracking-wide text-red-600">
-              Holidays &amp; Observances
+              Bank Holiday
             </h4>
-            {day.isSunday && (
-              <div className="rounded-xl border border-red-200/70 bg-red-50/70 px-3 py-2 text-xs font-medium text-red-700">
-                Sunday (Weekly Holiday)
-              </div>
-            )}
-            {day.isSecondSaturday && (
-              <div className="rounded-xl border border-red-200/70 bg-red-50/70 px-3 py-2 text-xs font-medium text-red-700">
-                Second Saturday (Public Holiday)
-              </div>
-            )}
-            {govHolidays.map((h) => (
+            {day.bankHolidayNames.map((name, idx) => (
               <div
-                key={h.id}
+                key={`bank-${idx}`}
                 className="rounded-xl border border-red-200/70 bg-red-50/70 px-3 py-2"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-red-800">{h.title}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-red-800">{name}</span>
                   <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-700">
-                    Govt Holiday
+                    Bank Closed
                   </span>
                 </div>
-                <p
-                  className="mt-0.5 text-xs text-red-700/90"
-                  style={{
-                    fontFamily: "var(--font-noto-malayalam), 'Noto Sans Malayalam', sans-serif",
-                  }}
-                >
-                  {h.malayalamTitle}
-                </p>
-                {h.description && (
-                  <p className="mt-1 text-[11px] text-red-700/80">{h.description}</p>
+                {day.isMoonSightingBankHoliday && (
+                  <p className="mt-1 text-[11px] font-medium text-red-700/85">
+                    Provisional · Subject to moon sighting confirmation
+                  </p>
                 )}
               </div>
             ))}
           </div>
         )}
 
-        {/* Traditional Kerala Festivals */}
-        {festivals.length > 0 && (
+        {/* Non-bank-holiday Government / Restricted Observances (non-red) */}
+        {!day.isBankHoliday && govHolidays.length > 0 && (
           <div className="mt-3.5 space-y-2">
-            <h4 className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">
-              Traditional Kerala Festivals
+            <h4 className="text-[11px] font-semibold uppercase tracking-wide text-zinc-600">
+              Public Observances
             </h4>
-            {festivals.map((f) => (
+            {govHolidays.map((h) => (
               <div
-                key={`fest-${f.id}`}
-                className="rounded-xl border border-amber-200/80 bg-amber-50/60 px-3 py-2"
+                key={h.id}
+                className="rounded-xl border border-zinc-200/80 bg-zinc-50 px-3 py-2"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-amber-950">{f.title}</span>
-                  <span
-                    className="text-xs font-medium text-amber-800"
+                <span className="text-xs font-semibold text-zinc-900">{h.title}</span>
+                {h.malayalamTitle && (
+                  <p
+                    className="mt-0.5 text-xs text-zinc-700"
                     style={{
                       fontFamily: "var(--font-noto-malayalam), 'Noto Sans Malayalam', sans-serif",
                     }}
                   >
-                    {f.malayalamTitle}
-                  </span>
-                </div>
-                {f.description && (
-                  <p className="mt-1 text-[11px] text-amber-900/80">{f.description}</p>
+                    {h.malayalamTitle}
+                  </p>
+                )}
+                {h.description && (
+                  <p className="mt-1 text-[11px] text-zinc-600">{h.description}</p>
                 )}
               </div>
             ))}
+          </div>
+        )}
+
+        {/* Kerala Public Festivals */}
+        {festivals.length > 0 && (
+          <div className="mt-3.5 space-y-2">
+            <h4 className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">
+              Kerala Festivals ({festivals.length})
+            </h4>
+            {festivals.map((f) => {
+              const isBankMatch = Boolean(f.bankHolidayMatch?.isBankHoliday);
+              const statusBadge = getFestivalStatusBadge(
+                f.dateStatus,
+                f.isMoonSightingDependent
+              );
+
+              const cardStyle = isBankMatch
+                ? 'border-red-200/80 bg-red-50/60'
+                : 'border-amber-200/80 bg-amber-50/60';
+              const titleColor = isBankMatch ? 'text-red-950' : 'text-amber-950';
+              const mlColor = isBankMatch ? 'text-red-800' : 'text-amber-800';
+              const metaColor = isBankMatch ? 'text-red-900/80' : 'text-amber-900/80';
+              const subColor = isBankMatch ? 'text-red-700/85' : 'text-amber-800/85';
+              const tagStyle = isBankMatch
+                ? 'bg-red-100/70 text-red-800'
+                : 'bg-amber-100/70 text-amber-900';
+
+              return (
+                <div
+                  key={`fest-${f.id}`}
+                  className={`rounded-xl border px-3 py-2.5 ${cardStyle}`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <span className={`text-xs font-semibold ${titleColor}`}>{f.title}</span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {isBankMatch && (
+                        <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-700">
+                          Bank Holiday
+                        </span>
+                      )}
+                      {f.category && (
+                        <span className="rounded-full border border-zinc-200/80 bg-white/80 px-2 py-0.5 text-[10px] font-medium text-zinc-700">
+                          {f.category}
+                        </span>
+                      )}
+                      {statusBadge && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusBadge.className}`}
+                        >
+                          {statusBadge.label}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {f.malayalamTitle && (
+                    <p
+                      className={`mt-0.5 text-xs font-medium ${mlColor}`}
+                      style={{
+                        fontFamily: "var(--font-noto-malayalam), 'Noto Sans Malayalam', sans-serif",
+                      }}
+                    >
+                      {f.malayalamTitle}
+                    </p>
+                  )}
+                  {(f.district || f.venue) && (
+                    <p className={`mt-1 text-[11px] ${metaColor}`}>
+                      {[f.venue, f.district].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
+                  {f.dateLabel && (
+                    <p className={`mt-0.5 text-[11px] font-medium ${subColor}`}>
+                      Schedule: {f.dateLabel}
+                    </p>
+                  )}
+                  {isBankMatch && f.bankHolidayMatch?.holidayNames?.length ? (
+                    <p className="mt-0.5 text-[11px] font-medium text-red-700">
+                      Bank Closure: {f.bankHolidayMatch.holidayNames.join(', ')}
+                    </p>
+                  ) : null}
+                  {f.description && (
+                    <p className={`mt-1 text-[11px] leading-relaxed ${metaColor}`}>
+                      {f.description}
+                    </p>
+                  )}
+                  {f.tags && f.tags.length > 0 && (
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {f.tags.map((tag) => (
+                        <span
+                          key={tag}
+                          className={`rounded px-1.5 py-0.5 text-[10px] ${tagStyle}`}
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
 

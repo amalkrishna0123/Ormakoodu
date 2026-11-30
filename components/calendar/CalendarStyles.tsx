@@ -185,13 +185,32 @@ export default function CalendarStyles() {
       }
       .ok-date-sunday .ok-gregorian-date { color: #dc2626; }
       .ok-date-holiday .ok-gregorian-date { color: #dc2626; }
+      .ok-date-festival .ok-gregorian-date { color: #b45309; }
       .ok-date-event .ok-gregorian-date { color: #e91e8c; }
+      .ok-cell-dots {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        margin-top: 2px;
+      }
       .ok-date-event-dot {
         width: 4px;
         height: 4px;
         border-radius: 50%;
         background: #e91e8c;
-        margin-top: 2px;
+      }
+      .ok-date-bank-festival-dot {
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: #dc2626;
+      }
+      .ok-date-festival-dot {
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: #d97706;
       }
       .ok-gregorian-date {
         font-size: clamp(18px, 3.5vw, 26px);
