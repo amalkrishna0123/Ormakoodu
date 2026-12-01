@@ -1,7 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 
-const ALLOWED_FOLDERS = new Set(['ormakoodu/events', 'ormakoodu/memories']);
+const ALLOWED_FOLDERS = new Set([
+  'ormakoodu/events',
+  'ormakoodu/memories',
+  'ormakoodu/family-photos',
+]);
+
+function isAllowedFolder(folder: string): boolean {
+  if (ALLOWED_FOLDERS.has(folder)) return true;
+  return /^ormakoodu\/family-documents\/[a-zA-Z0-9_-]+$/.test(folder);
+}
 
 /**
  * Verifies a Firebase ID token via the Firebase Auth REST API (no firebase-admin needed).
@@ -68,17 +77,27 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json();
   const requestedFolder = body?.folder || 'ormakoodu/events';
-  const folder = ALLOWED_FOLDERS.has(requestedFolder)
+  const folder = isAllowedFolder(requestedFolder)
     ? requestedFolder
     : 'ormakoodu/events';
 
-  const resourceType = body?.resourceType === 'video' ? 'video' : 'image';
+  const resourceType =
+    body?.resourceType === 'video'
+      ? 'video'
+      : body?.resourceType === 'raw'
+        ? 'raw'
+        : 'image';
   const timestamp = Math.round(Date.now() / 1000);
   const allowedFormats =
     resourceType === 'video'
       ? 'mp4,mov,webm,m4v'
-      : 'jpg,jpeg,png,webp,avif,heic,gif';
-  const paramsToSign = `allowed_formats=${allowedFormats}&folder=${folder}&timestamp=${timestamp}`;
+      : resourceType === 'raw'
+        ? undefined
+        : 'jpg,jpeg,png,webp,avif,heic,gif';
+
+  const paramsToSign = allowedFormats
+    ? `allowed_formats=${allowedFormats}&folder=${folder}&timestamp=${timestamp}`
+    : `folder=${folder}&timestamp=${timestamp}`;
 
   const signature = crypto
     .createHash('sha1')
@@ -91,7 +110,7 @@ export async function POST(req: NextRequest) {
     apiKey,
     cloudName,
     folder,
-    allowedFormats,
+    ...(allowedFormats ? { allowedFormats } : {}),
     resourceType,
   });
 }

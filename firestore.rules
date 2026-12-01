@@ -36,6 +36,12 @@ service cloud.firestore {
     match /familyMembers/{memberId} {
       allow read: if resource.data.isPublic == true || isAuthorizedAdmin();
       allow create, update, delete: if isAuthorizedAdmin();
+
+      // Individual Member Documents: strictly nested under each family member
+      match /documents/{documentId} {
+        allow read: if get(/databases/$(database)/documents/familyMembers/$(memberId)).data.isPublic == true || isAuthorizedAdmin();
+        allow create, update, delete: if isAuthorizedAdmin();
+      }
     }
 
     // Memories: public can read only visibility == 'public'; admin can read/write all

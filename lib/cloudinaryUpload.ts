@@ -40,7 +40,7 @@ export function validateImageFile(file: File): string | null {
  */
 export async function uploadImageToCloudinary(
   file: File,
-  folder: 'ormakoodu/events' | 'ormakoodu/memories' = 'ormakoodu/events'
+  folder: 'ormakoodu/events' | 'ormakoodu/memories' | 'ormakoodu/family-photos' = 'ormakoodu/events'
 ): Promise<CloudinaryUploadResult> {
   const validationError = validateImageFile(file);
   if (validationError) {
@@ -276,7 +276,7 @@ export async function uploadMediaToCloudinary(
 
 export async function deleteImageFromCloudinary(
   publicId: string,
-  resourceType: 'image' | 'video' = 'image'
+  resourceType: 'image' | 'video' | 'raw' = 'image'
 ): Promise<void> {
   if (!publicId) return;
   const auth = getFirebaseAuth();
@@ -292,5 +292,155 @@ export async function deleteImageFromCloudinary(
     },
     body: JSON.stringify({ publicId, resourceType }),
   });
+}
+
+// ─── Family Member Document Upload ────────────────────────────────────────────
+
+export const ALLOWED_DOC_IMAGE_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+]);
+
+export const ALLOWED_DOC_IMAGE_EXTENSIONS = new Set([
+  'jpg',
+  'jpeg',
+  'png',
+  'webp',
+  'gif',
+]);
+
+export const MAX_DOC_IMAGE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_DOC_FILE_SIZE_BYTES = 20 * 1024 * 1024; // 20 MB
+
+export type DetectedDocType = 'image' | 'pdf' | 'word';
+
+export function getFileExtension(fileName: string): string {
+  const parts = fileName.toLowerCase().split('.');
+  return parts.length > 1 ? parts[parts.length - 1] : '';
+}
+
+export function detectDocumentFileType(file: File): DetectedDocType | null {
+  const ext = getFileExtension(file.name);
+  if (ALLOWED_DOC_IMAGE_MIME_TYPES.has(file.type) || ALLOWED_DOC_IMAGE_EXTENSIONS.has(ext)) {
+    return 'image';
+  }
+  if (file.type === 'application/pdf' || ext === 'pdf') {
+    return 'pdf';
+  }
+  if (
+    file.type === 'application/msword' ||
+    file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+    ext === 'doc' ||
+    ext === 'docx'
+  ) {
+    return 'word';
+  }
+  return null;
+}
+
+export function validateDocumentFile(file: File): string | null {
+  const docType = detectDocumentFileType(file);
+  if (!docType) {
+    return 'Unsupported format. Allowed: JPG, JPEG, PNG, WEBP, GIF, PDF, DOC, DOCX.';
+  }
+  if (docType === 'image' && file.size > MAX_DOC_IMAGE_SIZE_BYTES) {
+    return 'Image file size exceeds the 10 MB limit.';
+  }
+  if ((docType === 'pdf' || docType === 'word') && file.size > MAX_DOC_FILE_SIZE_BYTES) {
+    return 'Document file size exceeds the 20 MB limit.';
+  }
+  return null;
+}
+
+export interface CloudinaryDocumentUploadResult {
+  secureUrl: string;
+  publicId: string;
+  fileType: DetectedDocType;
+  fileFormat: string;
+  resourceType: 'image' | 'raw';
+  bytes: number;
+  width?: number;
+  height?: number;
+}
+
+/**
+ * Uploads a family member document (image, PDF, or Word) to Cloudinary
+ * using a server-generated signature. Never exposes Cloudinary API secrets.
+ */
+export async function uploadDocumentToCloudinary(
+  file: File,
+  memberId: string,
+  onProgress?: (percent: number) => void
+): Promise<CloudinaryDocumentUploadResult> {
+  const validationError = validateDocumentFile(file);
+  if (validationError) {
+    throw new Error(validationError);
+  }
+  const docType = detectDocumentFileType(file)!;
+  const resourceType: 'image' | 'raw' = docType === 'image' ? 'image' : 'raw';
+  const folder = `ormakoodu/family-documents/${memberId}`;
+
+  const auth = getFirebaseAuth();
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Admin authentication required before uploading documents.');
+  }
+
+  const idToken = await user.getIdToken();
+  const sigRes = await fetch(`${PROXY_BASE}/cloudinary-signature`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify({ folder, resourceType }),
+  });
+
+  if (!sigRes.ok) {
+    const errText = await sigRes.text();
+    throw new Error(`Failed to obtain upload signature: ${errText}`);
+  }
+
+  const sig = (await sigRes.json()) as {
+    signature: string;
+    timestamp: number;
+    apiKey: string;
+    cloudName: string;
+    folder: string;
+    allowedFormats?: string;
+    resourceType: 'image' | 'raw';
+  };
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('api_key', sig.apiKey);
+  formData.append('timestamp', String(sig.timestamp));
+  formData.append('signature', sig.signature);
+  formData.append('folder', sig.folder);
+  if (sig.allowedFormats && sig.resourceType !== 'raw') {
+    formData.append('allowed_formats', sig.allowedFormats);
+  }
+
+  const data = await uploadFormWithProgress(
+    `https://api.cloudinary.com/v1_1/${sig.cloudName}/${sig.resourceType}/upload`,
+    formData,
+    onProgress
+  );
+
+  const ext = getFileExtension(file.name).toUpperCase();
+  const format = String(data.format || ext || docType).toUpperCase();
+
+  return {
+    secureUrl: String(data.secure_url || ''),
+    publicId: String(data.public_id || ''),
+    fileType: docType,
+    fileFormat: format,
+    resourceType: sig.resourceType,
+    bytes: Number(data.bytes || file.size),
+    width: typeof data.width === 'number' ? data.width : undefined,
+    height: typeof data.height === 'number' ? data.height : undefined,
+  };
 }
 

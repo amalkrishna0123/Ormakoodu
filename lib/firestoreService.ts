@@ -20,6 +20,7 @@ import {
   type CalendarEventDoc,
   type EventCategoryDoc,
   type FamilyMemberDoc,
+  type MemberDocumentDoc,
   type MemoryAlbum,
   type MemoryDoc,
   type CalendarSettingsDoc,
@@ -367,15 +368,16 @@ export async function saveFamilyMember(
   existingId?: string
 ): Promise<string> {
   const db = getFirebaseDb();
+  const payload = stripUndefined(member as Record<string, unknown>);
   if (existingId) {
     await updateDoc(doc(db, COLLECTIONS.familyMembers, existingId), {
-      ...member,
+      ...payload,
       updatedAt: serverTimestamp(),
     });
     return existingId;
   }
   const ref = await addDoc(collection(db, COLLECTIONS.familyMembers), {
-    ...member,
+    ...payload,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -385,6 +387,80 @@ export async function saveFamilyMember(
 export async function deleteFamilyMember(memberId: string): Promise<void> {
   const db = getFirebaseDb();
   await deleteDoc(doc(db, COLLECTIONS.familyMembers, memberId));
+}
+
+// ─── Family Member Documents (familyMembers/{memberId}/documents) ─────────────
+
+export function subscribeMemberDocuments(
+  memberId: string,
+  onData: (documents: MemberDocumentDoc[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const db = getFirebaseDb();
+  const colRef = collection(db, COLLECTIONS.familyMembers, memberId, 'documents');
+  return onSnapshot(
+    colRef,
+    (snapshot) => {
+      const items: MemberDocumentDoc[] = snapshot.docs
+        .map((d) => {
+          const data = d.data() as Omit<MemberDocumentDoc, 'documentId'>;
+          return {
+            ...data,
+            documentId: d.id,
+            memberId: data.memberId || memberId,
+          };
+        })
+        .sort((a, b) => {
+          const tA = (a.uploadedAt as { seconds?: number })?.seconds ?? 0;
+          const tB = (b.uploadedAt as { seconds?: number })?.seconds ?? 0;
+          return tB - tA;
+        });
+      onData(items);
+    },
+    (err) => {
+      console.error('[subscribeMemberDocuments] Firestore error:', err);
+      onError?.(err);
+    }
+  );
+}
+
+export async function createMemberDocument(
+  memberId: string,
+  docData: Omit<MemberDocumentDoc, 'documentId' | 'memberId' | 'uploadedAt' | 'updatedAt'>
+): Promise<string> {
+  const db = getFirebaseDb();
+  const colRef = collection(db, COLLECTIONS.familyMembers, memberId, 'documents');
+  const newDocRef = doc(colRef);
+  const payload = stripUndefined(docData as Record<string, unknown>);
+  await setDoc(newDocRef, {
+    ...payload,
+    documentId: newDocRef.id,
+    memberId,
+    uploadedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return newDocRef.id;
+}
+
+export async function updateMemberDocument(
+  memberId: string,
+  documentId: string,
+  updates: Partial<Omit<MemberDocumentDoc, 'documentId' | 'memberId' | 'uploadedAt' | 'updatedAt'>>
+): Promise<void> {
+  const db = getFirebaseDb();
+  const payload = stripUndefined(updates as Record<string, unknown>);
+  await updateDoc(doc(db, COLLECTIONS.familyMembers, memberId, 'documents', documentId), {
+    ...payload,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function deleteMemberDocument(
+  memberId: string,
+  documentId: string
+): Promise<void> {
+  const db = getFirebaseDb();
+  await deleteDoc(doc(db, COLLECTIONS.familyMembers, memberId, 'documents', documentId));
 }
 
 function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {

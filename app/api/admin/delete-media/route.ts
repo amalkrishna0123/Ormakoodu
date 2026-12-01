@@ -53,7 +53,12 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json();
   const publicId = body?.publicId;
-  const resourceType = body?.resourceType === 'video' ? 'video' : 'image';
+  const resourceType =
+    body?.resourceType === 'video'
+      ? 'video'
+      : body?.resourceType === 'raw'
+        ? 'raw'
+        : 'image';
   if (!publicId || typeof publicId !== 'string' || !publicId.startsWith('ormakoodu/')) {
     return NextResponse.json({ error: 'Invalid publicId' }, { status: 400 });
   }

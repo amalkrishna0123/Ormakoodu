@@ -104,12 +104,84 @@ export interface FamilyMemberDoc {
   malayalamName?: string;
   role: string;
   initials: string;
+  photoUrl?: string;
+  photoPublicId?: string;
   birthDate?: string;
+  dateOfBirth?: string;
   birthStar?: string;
+  gender?: string;
+  relationship?: string;
+  bloodGroup?: string;
+  mobileNumber?: string;
+  alternativeContactNumber?: string;
+  email?: string;
+  houseName?: string;
+  fullAddress?: string;
+  city?: string;
+  district?: string;
+  state?: string;
+  pinCode?: string;
+  emergencyContactName?: string;
+  emergencyContactNumber?: string;
+  emergencyContactRelation?: string;
+  otherInfo?: string;
   notes?: string;
   isPublic: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
+}
+
+export type DocumentCategory =
+  | 'Aadhaar Card'
+  | 'PAN Card'
+  | 'Passport'
+  | 'Driving Licence'
+  | 'Birth Certificate'
+  | 'Medical Reports'
+  | 'Insurance Documents'
+  | 'Educational Certificates'
+  | 'Other Documents';
+
+export const DOCUMENT_CATEGORIES: DocumentCategory[] = [
+  'Aadhaar Card',
+  'PAN Card',
+  'Passport',
+  'Driving Licence',
+  'Birth Certificate',
+  'Medical Reports',
+  'Insurance Documents',
+  'Educational Certificates',
+  'Other Documents',
+];
+
+export type DocumentFileType = 'image' | 'pdf' | 'word';
+
+export interface DocumentPage {
+  pageNumber: number;
+  label?: string;
+  cloudinaryUrl: string;
+  publicId: string;
+  fileFormat: string;
+  fileSize: number;
+  width?: number;
+  height?: number;
+}
+
+export interface MemberDocumentDoc {
+  documentId: string;
+  memberId: string;
+  documentName: string;
+  category: DocumentCategory | string;
+  fileType: DocumentFileType;
+  fileFormat: string;
+  cloudinaryUrl: string;
+  publicId: string;
+  resourceType?: 'image' | 'raw';
+  fileSize: number;
+  uploadedAt?: unknown;
+  updatedAt?: unknown;
+  pageCount: number;
+  pages?: DocumentPage[];
 }
 
 export type MemoryCategory =
